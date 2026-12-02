@@ -315,6 +315,124 @@ body {
   transform: translateY(0);
 }
 
+/* ── EARLY ACCESS FORM */
+.ea-input {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-s);
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 16px; /* 16px stops iOS zooming on focus */
+  outline: none;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.ea-input::placeholder {
+  color: var(--text-light);
+}
+.ea-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.ea-input:user-invalid {
+  border-color: var(--gold);
+}
+
+.ea-code {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border-s);
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.ea-code:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+/* invisible native list laid over the short "EG +20" label */
+.ea-code select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.ea-submit {
+  width: 100%;
+  padding: 15px;
+  border-radius: 10px;
+  background: #137a59; /* darker than --accent so white text stays readable */
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.ea-submit:hover {
+  background: #0f6449;
+}
+.ea-submit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.ea-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ea-path {
+  position: relative;
+  height: 3px;
+  margin-right: 7px;
+  border-radius: 3px;
+  background: var(--border-s);
+}
+.ea-path-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0);
+  transition: clip-path 0.4s ease;
+}
+.ea-path-light {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--p) * 100%);
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--gold);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 8px 2px var(--gold-dim);
+  transition:
+    left 0.4s ease,
+    box-shadow 0.4s ease;
+}
+.ea-path-light[data-lit="true"] {
+  box-shadow:
+    0 0 0 5px var(--gold-dim),
+    0 0 22px 8px var(--gold-dim);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ea-path-fill,
+  .ea-path-light {
+    transition: none;
+  }
+}
+
 /* ── TIMELINE TRACK */
 .timeline-track {
   position: absolute;

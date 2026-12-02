@@ -37,7 +37,7 @@ const AWARDS: Award[] = [
     title: 'Africa Top 50: GESAwards 2026',
     org: 'Africa EdTech Exchange · Mindcet Labs',
     location: 'Africa',
-    detail: 'Selected to represent Egypt from 171 eligible EdTech startups across 31 countries.',
+    detail: 'Selected from 171 eligible EdTech startups across 31 countries.',
   },
 
     {

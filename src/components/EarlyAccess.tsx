@@ -1,8 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { COUNTRIES } from '../data/countryCodes'
 
 const GOOGLE_FORM_URL =
   'https://docs.google.com/forms/d/e/1FAIpQLSemKZKGoKLmQDEs5tN0HVLL-ypd9JHyvlSbAgSuSuuHWUrM1Q/formResponse'
-const GOOGLE_FORM_ENTRY = 'entry.1848590352' // "Email" question
+
+// Each "entry" is the ID of a question in the Google Form.
+const GROUPS = [
+  {
+    title: 'About you',
+    fields: [
+      { key: 'name',     entry: 'entry.1848590352', label: 'Name',     type: 'text',  placeholder: 'Full name',          autoComplete: 'name',               wide: true },
+      { key: 'position', entry: 'entry.247164890',  label: 'Position', type: 'text',  placeholder: 'e.g. Counsellor',    autoComplete: 'organization-title', wide: false },
+      { key: 'phone',    entry: 'entry.992071590',  label: 'Phone',    type: 'tel',   placeholder: '1001234567',         autoComplete: 'tel-national',       wide: false},
+      { key: 'email',    entry: 'entry.57809199',   label: 'Email',    type: 'email', placeholder: 'you@school.edu',     autoComplete: 'email',              wide: true },
+    ],
+  },
+  {
+    title: 'Your school',
+    fields: [
+      { key: 'school',  entry: 'entry.564030568', label: 'School name',    type: 'text', placeholder: 'Name of your school', autoComplete: 'organization', wide: false },
+      // "text" rather than "url" so addresses without https:// are accepted
+      { key: 'website', entry: 'entry.893294996', label: 'School website', type: 'text', placeholder: 'school.edu',          autoComplete: 'url',          wide: false },
+    ],
+  },
+] as const
+
+const FIELDS = GROUPS.flatMap(g => [...g.fields])
+
+type FieldKey = (typeof FIELDS)[number]['key']
+
+const EMPTY_VALUES: Record<FieldKey, string> = {
+  name: '', phone: '', position: '', school: '', website: '', email: '',
+}
 
 const BENEFITS = [
   'Personalised AI guidance for every student',
@@ -12,10 +41,11 @@ const BENEFITS = [
 ]
 
 const EarlyAccessSection: React.FC = () => {
-  const [email, setEmail] = useState('')
+  const [values, setValues] = useState(EMPTY_VALUES)
   const [msg, setMsg] = useState<{ text: string; color: string } | null>(null)
   const [sending, setSending] = useState(false)
-  const [inputDisabled, setInputDisabled] = useState(false)
+  const [country, setCountry] = useState('EG')
+  const [sent, setSent] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
   const leftRef    = useRef<HTMLDivElement>(null)
   const rightRef   = useRef<HTMLDivElement>(null)
@@ -37,10 +67,24 @@ const EarlyAccessSection: React.FC = () => {
     return () => observer.disconnect()
   }, [])
 
+  const dial = COUNTRIES.find(c => c.iso === country)!.dial
+
+  // Full international number. A typed "+…" number is kept as it is; otherwise
+  // the trunk "0" is dropped (except in Italy, where it is part of the number).
+  const fullPhone = () => {
+    const typed = values.phone.trim()
+    if (typed.startsWith('+')) return typed
+    return `+${dial} ${country === 'IT' ? typed : typed.replace(/^0+/, '')}`
+  }
+
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!email || !email.includes('@')) {
-      setMsg({ text: '⚠️ Please enter a valid email.', color: '#F5C842' })
+    if (FIELDS.some(f => !values[f.key].trim())) {
+      setMsg({ text: 'Please fill in all fields.', color: 'var(--gold-2)' })
+      return
+    }
+    if (!values.email.includes('@')) {
+      setMsg({ text: 'Please enter a valid email.', color: 'var(--gold-2)' })
       return
     }
     setSending(true)
@@ -49,22 +93,26 @@ const EarlyAccessSection: React.FC = () => {
       // Google Form: posts straight to the form's formResponse endpoint.
       // "no-cors" means the browser can't read Google's reply, so a resolved
       // request is treated as success (network failures still throw below).
-      const body = new URLSearchParams({ [GOOGLE_FORM_ENTRY]: email })
+      const body = new URLSearchParams(
+        FIELDS.map(f => [f.entry, f.key === 'phone' ? fullPhone() : values[f.key].trim()])
+      )
       await fetch(GOOGLE_FORM_URL, {
         method: 'POST',
         mode: 'no-cors',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       })
-      setMsg({ text: "🎉 Thank you! We'll be in touch within 48 hours.", color: '#2EC4B6' })
-      setEmail('')
-      setInputDisabled(true)
+      setMsg(null)
+      setSent(true)
     } catch {
-      setMsg({ text: '⚠️ Network error. Please email us at nooraiadvisor@gmail.com.', color: '#F5C842' })
+      setMsg({ text: 'Network error. Please email us at nooraiadvisor@gmail.com.', color: 'var(--gold-2)' })
     } finally {
       setSending(false)
     }
   }
+
+  const filled = FIELDS.filter(f => values[f.key].trim()).length
+  const progress = sent ? 1 : filled / FIELDS.length
 
   return (
     <section
@@ -102,66 +150,102 @@ const EarlyAccessSection: React.FC = () => {
         </div>
 
         {/* Right: form card */}
-        <div className="ea-right" ref={rightRef}>
-          <div className="bg-[var(--sol-bg)] backdrop-blur-sm border border-[var(--sol-border)] rounded-[28px] px-6 sm:px-10 3xl:px-14 py-8 sm:py-11 3xl:py-14 shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_8px_48px_rgba(0,0,0,0.07),0_0_0_1px_var(--sol-border)]">
-            <div className="text-center mb-7">
-              <div className="mb-3 mt-4">
-                <span className="relative inline-block text-[32px] leading-none">
-                  🌟
-                  {/* graduation cap worn by the star */}
-                  <svg
-                    className="absolute -top-[26px] left-1/2 w-[48px] h-[48px] pointer-events-none drop-shadow-[0_3px_4px_rgba(0,0,0,0.3)]"
-                    style={{ transform: 'translateX(-50%) rotate(-12deg)' }}
-                    viewBox="0 0 96 96"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path d="M26 44v16c0 7 10 12 22 12s22-5 22-12V44L48 54z" fill="var(--accent)" opacity="0.85" />
-                    <path d="M48 20L8 38l40 18 40-18z" fill="var(--accent)" stroke="var(--bg)" strokeWidth="2" strokeLinejoin="round" />
-                    <path d="M48 20L8 38l40 18" fill="rgba(255,255,255,0.18)" />
-                    <path d="M84 40v22" stroke="var(--gold)" strokeWidth="2.5" strokeLinecap="round" />
-                    <circle cx="84" cy="64" r="4" fill="var(--gold)" />
-                    <circle cx="48" cy="38" r="2.5" fill="var(--gold)" />
-                  </svg>
-                </span>
-              </div>
-              <h3 className="font-display text-[clamp(20px,2vw,26px)] font-medium leading-[1.2] text-[var(--text-h)] mb-2">
-                Get Early Access
-              </h3>
-              <p className="text-[13px] text-[var(--text-light)] font-medium leading-[1.5]">
-                No credit card · No setup fee · Reply within 48 hrs
-              </p>
+        <div className="ea-right min-w-0" ref={rightRef}>
+          <div className="bg-[var(--surface-s)] border border-[var(--sol-border)] rounded-[24px] px-6 sm:px-9 3xl:px-12 py-8 sm:py-9 3xl:py-12 shadow-card">
+            <h3 className="font-display text-[clamp(24px,2.2vw,30px)] font-medium leading-[1.2] text-[var(--text-h)] mb-1.5">
+              Get Early Access
+            </h3>
+            <p className="text-[14px] text-[var(--text-b)] leading-[1.5]">
+              No credit card or setup fee. We reply within 48 hours.
+            </p>
+
+            {/* Path of light: fills as the form is completed */}
+            <div
+              className="ea-path mt-5 mb-7"
+              role="progressbar"
+              aria-label="Form completion"
+              aria-valuemin={0}
+              aria-valuemax={FIELDS.length}
+              aria-valuenow={sent ? FIELDS.length : filled}
+              style={{ '--p': progress } as React.CSSProperties}
+            >
+              <span className="ea-path-fill" />
+              <span className="ea-path-light" data-lit={progress === 1} />
             </div>
 
-            <form className="flex flex-col gap-3" onSubmit={handleSubmit}>
-              <input
-                id="email-input"
-                type="email"
-                required
-                placeholder="Your school email address"
-                value={email}
-                disabled={inputDisabled}
-                onChange={e => setEmail(e.target.value)}
-                className="w-full px-[18px] py-[14px] rounded-xl border-[1.5px] border-[var(--border-s)] bg-[var(--pill-bg)] text-[var(--text-h)] font-sans text-[15px] outline-none transition-all duration-200 focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-glow)] placeholder:text-[var(--text-light)] disabled:opacity-60 disabled:cursor-not-allowed"
-              />
-              <button
-                type="submit"
-                className="btn-primary w-full"
-                disabled={sending || inputDisabled}
-              >
-                {sending ? 'Sending…' : 'Get Early Access'}
-              </button>
-              {msg && (
-                <p className="text-[13px] font-medium text-center" style={{ color: msg.color }}>
-                  {msg.text}
+            {sent ? (
+              <div role="status" className="py-8 text-center">
+                <p className="font-display text-[24px] leading-[1.3] text-[var(--text-h)] mb-2">
+                  Request sent
                 </p>
-              )}
-              <div className="flex gap-3 justify-center flex-wrap pt-1">
-                {['✅ No credit card', '📅 Flexible timing', '🤝 Onboarding included'].map(t => (
-                  <span key={t} className="text-[11px] font-semibold text-[var(--text-light)]">{t}</span>
-                ))}
+                <p className="text-[15px] leading-[1.6] text-[var(--text-b)]">
+                  Thank you, {values.name.trim()}. We'll be in touch about {values.school.trim()} within 48 hours.
+                </p>
               </div>
-            </form>
+            ) : (
+              <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
+                {GROUPS.map(group => (
+                  <fieldset key={group.title} className="min-w-0">
+                    <legend className="font-display text-[17px] font-medium text-[var(--text-h)] mb-3">
+                      {group.title}
+                    </legend>
+                    <div className="flex flex-wrap gap-x-3 gap-y-3.5">
+                      {group.fields.map(f => (
+                        <label key={f.key} className={`flex flex-col gap-1.5 min-w-0 ${f.wide ? 'basis-full' : f.key === 'phone' ? 'grow basis-[180px]' : f.key === 'position' ? 'grow-[1.4] basis-[210px]' : 'grow basis-[150px]'}`}>
+                          <span className="text-[13px] font-medium text-[var(--text-b)]">{f.label}</span>
+                          <span className="flex gap-1.5">
+                            {f.key === 'phone' && (
+                              <span className="ea-code">
+                                <span aria-hidden="true">+{dial}</span>
+                                <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+                                  <path d="M1 1l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                                </svg>
+                                <select
+                                  aria-label="Country code"
+                                  autoComplete="tel-country-code"
+                                  value={country}
+                                  onChange={e => setCountry(e.target.value)}
+                                >
+                                  {COUNTRIES.map(c => (
+                                    <option key={c.iso} value={c.iso}>{c.name} (+{c.dial})</option>
+                                  ))}
+                                </select>
+                              </span>
+                            )}
+                            <input
+                              id={`${f.key}-input`}
+                              name={f.key}
+                              type={f.type}
+                              aria-label={f.label}
+                              required
+                              placeholder={f.placeholder}
+                              autoComplete={f.autoComplete}
+                              value={values[f.key]}
+                              onChange={e => {
+                                const { value } = e.target
+                                setValues(v => ({ ...v, [f.key]: value }))
+                              }}
+                              className={`ea-input ${f.key === 'phone' ? '!px-2.5' : ''}`}
+                            />
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+
+                <div className="flex flex-col gap-3">
+                  <button type="submit" className="ea-submit" disabled={sending}>
+                    {sending ? 'Sending…' : 'Get Early Access'}
+                  </button>
+                  {msg && (
+                    <p role="status" className="text-[13px] font-medium text-center" style={{ color: msg.color }}>
+                      {msg.text}
+                    </p>
+                  )}
+                </div>
+              </form>
+            )}
           </div>
         </div>
       </div>
